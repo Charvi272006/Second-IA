@@ -1,0 +1,42 @@
+
+pipeline {
+    agent any
+
+    stages {
+
+        stage('Maven Build') {
+            steps {
+                bat 'mvn clean package'
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    bat 'mvn sonar:sonar -Dsonar.projectKey=Second-IA'
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                bat 'docker build -t second-ia:latest -f Dockerfile .'
+            }
+        }
+
+        stage('DockerHub Push') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    bat 'docker login -u %DOCKER_USER% -p %DOCKER_PASS%'
+                    bat 'docker tag second-ia:latest %DOCKER_USER%/second-ia:latest'
+                    bat 'docker push %DOCKER_USER%/second-ia:latest'
+                    bat 'docker logout'
+                }
+            }
+        }
+    }
+}
